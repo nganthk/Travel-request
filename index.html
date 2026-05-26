@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GSP Travel Request</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f4f0; color: #1a1a18; font-size: 14px; min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 1.5rem; }
+  header h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  header span { font-size: 12px; color: #888; background: #e8e6e0; padding: 2px 8px; border-radius: 4px; }
+  .sec { background: #fff; border: 1px solid #e4e2dc; border-radius: 10px; padding: 1.25rem; margin-bottom: 1rem; }
+  .sec-title { font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: #666; }
+  .field input, .field select {
+    border: 1px solid #ddd; border-radius: 6px; padding: 7px 10px; font-size: 13px;
+    background: #fafafa; color: #1a1a18; outline: none; transition: border .15s;
+    font-family: inherit;
+  }
+  .field input:focus { border-color: #555; background: #fff; }
+  .rate-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .rbadge { font-size: 11px; padding: 3px 9px; border-radius: 5px; background: #f0f0ec; color: #666; display: inline-flex; align-items: center; gap: 4px; }
+  .rbadge.ok { background: #e6f4ec; color: #2d7a4f; }
+  .rbadge.err { background: #fff3e0; color: #b45309; }
+  .rate-note { font-size: 11px; color: #999; margin-top: 4px; }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    font-size: 11px; font-weight: 600; color: #666; text-align: center;
+    padding: 6px 5px; border-bottom: 1.5px solid #e4e2dc; white-space: nowrap;
+    background: #fafaf8;
+  }
+  thead th.left { text-align: left; }
+  tbody td { padding: 3px 3px; vertical-align: middle; }
+  tbody td input {
+    width: 100%; border: 1px solid #e4e2dc; border-radius: 5px; padding: 5px 6px;
+    font-size: 12px; text-align: right; background: #fff; color: #1a1a18;
+    font-family: inherit; outline: none;
+  }
+  tbody td input:focus { border-color: #555; }
+  tbody td input.loc { text-align: left; min-width: 130px; }
+  tbody td input.dt { text-align: center; min-width: 110px; }
+  tbody td input.ro { background: #f5f4f0; color: #888; text-align: center; }
+  .total-row td { font-weight: 600; font-size: 12px; padding: 6px 5px; border-top: 1.5px solid #e4e2dc; text-align: right; color: #1a1a18; }
+  .total-row td.lbl { text-align: left; color: #666; }
+  .vnd-row td { font-size: 11px; color: #999; padding: 2px 5px; text-align: right; }
+  .vnd-row td.lbl { text-align: left; }
+  .rm-btn { background: none; border: none; cursor: pointer; color: #ccc; font-size: 16px; padding: 2px 4px; line-height: 1; border-radius: 4px; }
+  .rm-btn:hover { color: #e24b4a; background: #fff0f0; }
+  .add-btn {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 10px;
+    background: none; border: 1px dashed #ccc; border-radius: 6px;
+    padding: 6px 14px; font-size: 12px; color: #888; cursor: pointer; font-family: inherit;
+  }
+  .add-btn:hover { border-color: #888; color: #444; background: #fafaf8; }
+
+  .sum-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .scard { background: #f5f4f0; border-radius: 7px; padding: 10px 12px; }
+  .scard .lbl { font-size: 11px; color: #888; margin-bottom: 3px; }
+  .scard .val { font-size: 16px; font-weight: 600; color: #1a1a18; }
+
+  .dl-btn {
+    background: #1a1a18; color: #fff; border: none; border-radius: 7px;
+    padding: 10px 22px; font-size: 13px; font-weight: 500; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px; font-family: inherit;
+    transition: background .15s;
+  }
+  .dl-btn:hover { background: #333; }
+  .dl-msg { font-size: 12px; color: #2d7a4f; margin-left: 10px; }
+  .footer-row { display: flex; align-items: center; margin-top: 1.5rem; }
+
+  @media (max-width: 600px) {
+    .sum-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Travel Request</h1>
+    <span>GSP Team</span>
+  </header>
+
+  <div class="sec">
+    <div class="sec-title">Trip info</div>
+    <div class="grid">
+      <div class="field"><label>Domain (user)</label><input type="text" id="domain" placeholder="e.g. tientm6"/></div>
+      <div class="field"><label>Trip start date</label><input type="date" id="start"/></div>
+      <div class="field"><label>Trip end date</label><input type="date" id="end"/></div>
+      <div class="field"><label>Default hotel/night (USD)</label><input type="number" id="hotel" value="150" oninput="syncPolicy()"/></div>
+      <div class="field"><label>Default biz allowance/day (USD)</label><input type="number" id="biz" value="55" oninput="syncPolicy()"/></div>
+    </div>
+    <div class="rate-row">
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px;margin:0">
+        <label style="font-size:12px;color:#666;white-space:nowrap">Exchange rate (USD/VND)</label>
+        <input type="number" id="exrate" placeholder="loading..." style="width:120px" oninput="recalc()"/>
+      </div>
+      <span id="rbadge" class="rbadge">⟳ Fetching live rate...</span>
+    </div>
+    <div class="rate-note" id="rate-note"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">Destinations / legs</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="left">Location</th>
+            <th>Start</th><th>End</th><th>Days</th>
+            <th>Biz allow</th><th>Flight</th><th>Transport</th><th>Hotel</th>
+            <th>Guest exp</th><th>Gift exp</th><th>SIM</th><th>Visa</th><th>CJ ticket</th>
+            <th style="width:28px"></th>
+          </tr>
+        </thead>
+        <tbody id="legs-body"></tbody>
+        <tfoot>
+          <tr class="total-row">
+            <td class="lbl" colspan="4">Total (USD)</td>
+            <td id="tu-biz"></td><td id="tu-flight"></td><td id="tu-trans"></td><td id="tu-hotel"></td>
+            <td id="tu-guest"></td><td id="tu-gift"></td><td id="tu-sim"></td><td id="tu-visa"></td><td id="tu-cj"></td>
+            <td></td>
+          </tr>
+          <tr class="vnd-row">
+            <td class="lbl" colspan="4">Total (VND)</td>
+            <td id="tv-biz"></td><td id="tv-flight"></td><td id="tv-trans"></td><td id="tv-hotel"></td>
+            <td id="tv-guest"></td><td id="tv-gift"></td><td id="tv-sim"></td><td id="tv-visa"></td><td id="tv-cj"></td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <button class="add-btn" onclick="addLeg()">+ Add destination</button>
+  </div>
+
+  <div class="sec" id="sum-sec">
+    <div class="sec-title">Summary</div>
+    <div class="sum-grid">
+      <div class="scard"><div class="lbl">Total (USD)</div><div class="val" id="s-usd">—</div></div>
+      <div class="scard"><div class="lbl">Total (VND)</div><div class="val" id="s-vnd">—</div></div>
+      <div class="scard"><div class="lbl">Total days</div><div class="val" id="s-days">—</div></div>
+      <div class="scard"><div class="lbl">Rate (USD/VND)</div><div class="val" id="s-rate">—</div></div>
+    </div>
+  </div>
+
+  <div class="footer-row">
+    <button class="dl-btn" onclick="exportXlsx()">⬇ Download Travel Request (.xlsx)</button>
+    <span class="dl-msg" id="dl-msg"></span>
+  </div>
+</div>
+
+<script>
+const COLS = ['biz','flight','trans','hotel','guest','gift','sim','visa','cj'];
+let legs = [];
+let legId = 0;
+
+function mkLeg(){
+  return { id: legId++, loc:'', start:'', end:'',
+    biz: parseFloat(document.getElementById('biz').value)||55,
+    flight:'', trans:'',
+    hotel: parseFloat(document.getElementById('hotel').value)||150,
+    guest:'', gift:'', sim:'', visa:'', cj:'' };
+}
+
+function addLeg(){ legs.push(mkLeg()); renderLegs(); }
+function removeLeg(id){ legs = legs.filter(l=>l.id!==id); renderLegs(); }
+
+function syncPolicy(){
+  const biz = parseFloat(document.getElementById('biz').value)||0;
+  const hotel = parseFloat(document.getElementById('hotel').value)||0;
+  legs.forEach(l=>{ l.biz=biz; l.hotel=hotel; });
+  renderLegs();
+}
+
+function calcDays(s,e){
+  if(!s||!e) return '';
+  const ms = new Date(e)-new Date(s);
+  if(ms<0) return '';
+  return Math.round(ms/86400000)+1;
+}
+
+function n(v){ return typeof v==='number'?v:(parseFloat(v)||0); }
+
+function renderLegs(){
+  const body = document.getElementById('legs-body');
+  body.innerHTML='';
+  legs.forEach(l=>{
+    const tr = document.createElement('tr');
+    const days = calcDays(l.start, l.end);
+    tr.innerHTML=`
+      <td><input class="loc" type="text" value="${l.loc}" placeholder="e.g. CN (Shanghai)" onchange="legs.find(x=>x.id==${l.id}).loc=this.value"/></td>
+      <td><input class="dt" type="date" value="${l.start}" onchange="legs.find(x=>x.id==${l.id}).start=this.value;renderLegs()"/></td>
+      <td><input class="dt" type="date" value="${l.end}" onchange="legs.find(x=>x.id==${l.id}).end=this.value;renderLegs()"/></td>
+      <td><input class="ro" type="text" value="${days}" readonly/></td>
+      <td><input type="number" value="${l.biz||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).biz=+this.value||'';recalc()"/></td>
+      <td><input type="number" value="${l.flight||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).flight=+this.value||'';recalc()"/></td>
+      <td><input type="number" value="${l.trans||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).trans=+this.value||'';recalc()"/></td>
+      <td><input type="number" value="${l.hotel||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).hotel=+this.value||'';recalc()"/></td>
+      <td><input type="number" value="${l.guest||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).guest=+this.value||'';recalc()"/></td>
+      <td><input type="number" value="${l.gift||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).gift=+this.value||'';recalc()"/></td>
+      <td><input type="number" value="${l.sim||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).sim=+this.value||'';recalc()"/></td>
+      <td><input type="number" value="${l.visa||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).visa=+this.value||'';recalc()"/></td>
+      <td><input type="number" value="${l.cj||''}" placeholder="" onchange="legs.find(x=>x.id==${l.id}).cj=+this.value||'';recalc()"/></td>
+      <td><button class="rm-btn" onclick="removeLeg(${l.id})" title="Remove">✕</button></td>
+    `;
+    body.appendChild(tr);
+  });
+  recalc();
+}
+
+function recalc(){
+  const rate = parseFloat(document.getElementById('exrate').value)||1;
+  const totals = {};
+  COLS.forEach(c=>totals[c]=0);
+  legs.forEach(l=>COLS.forEach(c=>totals[c]+=n(l[c])));
+  const fmt = v=>v?v.toLocaleString('en-US',{maximumFractionDigits:0}):'—';
+  COLS.forEach(c=>{
+    const u=document.getElementById('tu-'+c); if(u) u.textContent=fmt(totals[c]);
+    const v=document.getElementById('tv-'+c); if(v) v.textContent=totals[c]?Math.round(totals[c]*rate).toLocaleString('en-US'):'—';
+  });
+  const totalUsd = COLS.reduce((s,c)=>s+totals[c],0);
+  const totalDays = legs.reduce((s,l)=>{ const d=calcDays(l.start,l.end); return s+(d?Number(d):0); },0);
+  document.getElementById('s-usd').textContent = totalUsd.toLocaleString('en-US',{maximumFractionDigits:0})+' USD';
+  document.getElementById('s-vnd').textContent = Math.round(totalUsd*rate).toLocaleString('en-US')+' VND';
+  document.getElementById('s-days').textContent = totalDays||'—';
+  document.getElementById('s-rate').textContent = rate.toLocaleString('en-US');
+}
+
+function exportXlsx(){
+  const domain = document.getElementById('domain').value||'user';
+  const startVal = document.getElementById('start').value;
+  const endVal = document.getElementById('end').value;
+  const hotel = parseFloat(document.getElementById('hotel').value)||0;
+  const biz = parseFloat(document.getElementById('biz').value)||0;
+  const rate = parseFloat(document.getElementById('exrate').value)||1;
+  const startDate = startVal?new Date(startVal):null;
+  const endDate = endVal?new Date(endVal):null;
+  const firstLoc = legs.map(l=>l.loc).filter(Boolean).join(' / ')||'';
+  const wb = XLSX.utils.book_new();
+  const ws = [];
+  ws.push(['Details','Amount (USD)','Amount (USD)','Person','Detail','']);
+  ws.push(['', firstLoc, '', domain, 'Trip date', '']);
+  ws.push(['Hotel', hotel, '', '', 'Start day', startDate]);
+  ws.push(['Biz trip allowance', biz, '', '', 'End day', endDate]);
+  ws.push(['Transportation', '(flight)', '', '', 'Day in total',
+    legs.reduce((s,l)=>{const d=calcDays(l.start,l.end);return s+(d?Number(d):0);},0)]);
+  ws.push(['Exchange rate', 'USD/VND', rate]);
+  ws.push([]); ws.push([]);
+  ws.push(['Travel request']);
+  ws.push(['Location','Start date','End date','Days','Biz trip allowance','Flight ticket',
+    'Transportation','Hotel','Guest expense','Gift expense','SIM','Visa','CJ ticket']);
+  legs.forEach(l=>{
+    ws.push([l.loc, l.start?new Date(l.start):'', l.end?new Date(l.end):'',
+      calcDays(l.start,l.end)||'',
+      n(l.biz)||'', n(l.flight)||'', n(l.trans)||'', n(l.hotel)||'',
+      n(l.guest)||'', n(l.gift)||'', n(l.sim)||'', n(l.visa)||'', n(l.cj)||'']);
+  });
+  const totUsd = COLS.map(c=>legs.reduce((s,l)=>s+n(l[c]),0));
+  const grandUsd = totUsd.reduce((a,b)=>a+b,0);
+  ws.push(['Total (VND)', Math.round(grandUsd*rate), '', '', ...totUsd.map(v=>Math.round(v*rate))]);
+  ws.push(['Total (USD)', grandUsd, '', '', ...totUsd]);
+  const sheet = XLSX.utils.aoa_to_sheet(ws);
+  sheet['!cols'] = [{wch:22},{wch:12},{wch:12},{wch:6},{wch:14},{wch:12},{wch:13},{wch:10},{wch:13},{wch:12},{wch:8},{wch:8},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, sheet, 'Sheet1');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Ex rate']]), 'Ex rate');
+  const fmt2 = d=>d?d.toISOString().slice(2,10).replace(/-/g,''):'xx';
+  const filename = `${fmt2(startDate)}_${fmt2(endDate)}_Travel_Request_${domain}.xlsx`;
+  XLSX.writeFile(wb, filename);
+  document.getElementById('dl-msg').textContent = '✓ Downloaded: '+filename;
+}
+
+async function fetchRate(){
+  const badge = document.getElementById('rbadge');
+  const note = document.getElementById('rate-note');
+  const inp = document.getElementById('exrate');
+  try {
+    const res = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json');
+    const data = await res.json();
+    const r = data.usd&&data.usd.vnd;
+    if(r){
+      inp.value = Math.round(r);
+      badge.className='rbadge ok';
+      badge.textContent='✓ Live rate fetched';
+      const today = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+      note.textContent='Rate as of '+today+'. Per VNG policy: use VCB selling rate on last trip day — adjust if needed.';
+      recalc();
+    } else throw new Error();
+  } catch(e){
+    badge.className='rbadge err';
+    badge.textContent='⚠ Could not fetch — enter manually';
+    note.textContent='Per VNG policy: use VCB selling rate on last day of trip.';
+    inp.placeholder='enter manually';
+  }
+}
+
+addLeg();
+fetchRate();
+</script>
+</body>
+</html>
